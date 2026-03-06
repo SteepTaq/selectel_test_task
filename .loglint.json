@@ -1,0 +1,5 @@
+{
+  "disabled_rules": [],
+  "extra_keywords": ["my_secret_key", "internal_token"],
+  "sensitive_patterns": ["(?i)x-api-token", "(?i)authorization"]
+}
