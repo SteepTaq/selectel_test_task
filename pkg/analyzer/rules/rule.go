@@ -8,11 +8,10 @@ import (
 
 // MessageInfo contains the extracted log message metadata needed for rule checks.
 type MessageInfo struct {
-	Pos        token.Pos
-	End        token.Pos
-	Value      string // unquoted string content
-	RawLiteral string // original literal including quotes
-	InConcat   bool   // true when the literal is part of a string concatenation
+	Pos      token.Pos
+	End      token.Pos
+	Value    string // unquoted string content
+	InConcat bool   // true when the literal is part of a string concatenation
 }
 
 // Rule defines the interface for individual log message checks.

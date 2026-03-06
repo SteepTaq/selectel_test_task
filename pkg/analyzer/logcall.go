@@ -131,11 +131,10 @@ func extractMessages(expr ast.Expr) []rules.MessageInfo {
 			return nil
 		}
 		return []rules.MessageInfo{{
-			Pos:        e.Pos(),
-			End:        e.End(),
-			Value:      value,
-			RawLiteral: e.Value,
-			InConcat:   false,
+			Pos:      e.Pos(),
+			End:      e.End(),
+			Value:    value,
+			InConcat: false,
 		}}
 
 	case *ast.BinaryExpr:

@@ -1,6 +1,7 @@
 package analyzer
 
 import (
+	"fmt"
 	"go/ast"
 
 	"golang.org/x/tools/go/analysis"
@@ -38,6 +39,7 @@ func run(pass *analysis.Pass) (interface{}, error) {
 		for _, msg := range logCall.Messages {
 			for _, rule := range activeRules {
 				for _, d := range rule.Check(msg) {
+					d.Message = fmt.Sprintf("[%s] %s", rule.Name(), d.Message)
 					pass.Report(d)
 				}
 			}

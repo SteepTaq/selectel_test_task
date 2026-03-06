@@ -10,7 +10,7 @@ install:
 	go install ./cmd/loglint
 
 plugin:
-	go build -buildmode=plugin -o bin/$(PLUGIN_NAME) ./plugin
+	go build -buildmode=plugin -tags plugin -o bin/$(PLUGIN_NAME) ./plugin
 
 test:
 	go test -v -count=1 -race ./...
