@@ -1,14 +1,11 @@
-.idea/
 .cursor/
+.idea/
 .vscode/
 bin/
 *.so
-.env
+*.exe
 coverage.out
 coverage.html
-*.exe
-.idea/
-.vscode/
 *.swp
 *.swo
 *~

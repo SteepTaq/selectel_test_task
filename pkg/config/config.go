@@ -34,16 +34,6 @@ func Load(path string) (*Config, error) {
 	return &cfg, nil
 }
 
-// IsDisabled reports whether the given rule name is in the disabled list.
-func (c *Config) IsDisabled(ruleName string) bool {
-	for _, name := range c.DisabledRules {
-		if name == ruleName {
-			return true
-		}
-	}
-	return false
-}
-
 // Merge combines two configs: values from other are appended to c.
 func (c *Config) Merge(other *Config) {
 	if other == nil {

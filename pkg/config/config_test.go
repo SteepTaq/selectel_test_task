@@ -67,28 +67,6 @@ func TestLoadInvalidJSON(t *testing.T) {
 	}
 }
 
-func TestIsDisabled(t *testing.T) {
-	cfg := &config.Config{
-		DisabledRules: []string{"english-only", "no-special-chars"},
-	}
-
-	tests := []struct {
-		rule string
-		want bool
-	}{
-		{"english-only", true},
-		{"no-special-chars", true},
-		{"lowercase-start", false},
-		{"no-sensitive-data", false},
-	}
-
-	for _, tt := range tests {
-		if got := cfg.IsDisabled(tt.rule); got != tt.want {
-			t.Errorf("IsDisabled(%q) = %v, want %v", tt.rule, got, tt.want)
-		}
-	}
-}
-
 func TestMerge(t *testing.T) {
 	a := &config.Config{
 		DisabledRules: []string{"rule-a"},
