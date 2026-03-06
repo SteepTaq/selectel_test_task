@@ -1,0 +1,12 @@
+linters-settings:
+  custom:
+    loglint:
+      type: goplugin
+      description: Checks log messages for common issues
+      settings:
+        # Plugin path (build with: make plugin)
+        path: bin/loglint.so
+
+linters:
+  enable:
+    - loglint

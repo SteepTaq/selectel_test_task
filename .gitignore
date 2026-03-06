@@ -1,0 +1,11 @@
+.cursor/
+bin/
+*.so
+coverage.out
+coverage.html
+*.exe
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
