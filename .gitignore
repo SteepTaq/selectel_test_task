@@ -1,6 +1,9 @@
+.idea/
 .cursor/
+.vscode/
 bin/
 *.so
+.env
 coverage.out
 coverage.html
 *.exe
