@@ -1,11 +1,22 @@
 package rules_test
 
 import (
+	"go/token"
 	"regexp"
+	"strconv"
 	"testing"
 
 	"github.com/egefr/loglint/pkg/analyzer/rules"
 )
+
+// validPos returns a MessageInfo with non-zero Pos/End so SuggestedFixes are generated.
+func msgWithPos(value string) rules.MessageInfo {
+	return rules.MessageInfo{
+		Pos:   token.Pos(10),
+		End:   token.Pos(10 + len(strconv.Quote(value))),
+		Value: value,
+	}
+}
 
 func TestLowercaseRule(t *testing.T) {
 	rule := &rules.LowercaseRule{}
@@ -209,6 +220,114 @@ func TestBuildRules_DisabledRules(t *testing.T) {
 	if !names["no-sensitive-data"] {
 		t.Error("no-sensitive-data should be active")
 	}
+}
+
+func TestLowercaseRule_SuggestedFix(t *testing.T) {
+	rule := &rules.LowercaseRule{}
+
+	diags := rule.Check(msgWithPos("Starting server"))
+	if len(diags) == 0 {
+		t.Fatal("expected diagnostic")
+	}
+	if len(diags[0].SuggestedFixes) == 0 {
+		t.Fatal("expected SuggestedFix")
+	}
+	want := strconv.Quote("starting server")
+	got := string(diags[0].SuggestedFixes[0].TextEdits[0].NewText)
+	if got != want {
+		t.Errorf("fix NewText = %q, want %q", got, want)
+	}
+}
+
+func TestNoSpecialCharsRule_SuggestedFix(t *testing.T) {
+	rule := &rules.NoSpecialCharsRule{}
+
+	diags := rule.Check(msgWithPos("server started!"))
+	if len(diags) == 0 {
+		t.Fatal("expected diagnostic")
+	}
+	if len(diags[0].SuggestedFixes) == 0 {
+		t.Fatal("expected SuggestedFix")
+	}
+	want := strconv.Quote("server started")
+	got := string(diags[0].SuggestedFixes[0].TextEdits[0].NewText)
+	if got != want {
+		t.Errorf("fix NewText = %q, want %q", got, want)
+	}
+}
+
+func TestEnglishOnlyRule_SuggestedFix(t *testing.T) {
+	rule := &rules.EnglishOnlyRule{}
+
+	tests := []struct {
+		name      string
+		value     string
+		wantFix   bool
+		wantFixed string
+	}{
+		{"mixed removes non-ascii", "server запуск started", true, "server started"},
+		{"trailing space cleaned", "запуск server", true, "server"},
+		{"only non-ascii no fix", "запуск", false, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			diags := rule.Check(msgWithPos(tt.value))
+			if len(diags) == 0 {
+				t.Fatal("expected diagnostic")
+			}
+			if tt.wantFix {
+				if len(diags[0].SuggestedFixes) == 0 {
+					t.Fatal("expected SuggestedFix, got none")
+				}
+				want := strconv.Quote(tt.wantFixed)
+				got := string(diags[0].SuggestedFixes[0].TextEdits[0].NewText)
+				if got != want {
+					t.Errorf("fix NewText = %q, want %q", got, want)
+				}
+			} else {
+				if len(diags[0].SuggestedFixes) != 0 {
+					t.Error("expected no SuggestedFix when result would be empty")
+				}
+			}
+		})
+	}
+}
+
+func TestSensitiveDataRule_SuggestedFix(t *testing.T) {
+	rule := &rules.SensitiveDataRule{Keywords: rules.DefaultSensitiveKeywords}
+
+	t.Run("standalone literal gets redacted fix", func(t *testing.T) {
+		info := msgWithPos("password: secret123")
+		diags := rule.Check(info)
+		if len(diags) == 0 {
+			t.Fatal("expected diagnostic")
+		}
+		if len(diags[0].SuggestedFixes) == 0 {
+			t.Fatal("expected SuggestedFix")
+		}
+		want := `"redacted"`
+		got := string(diags[0].SuggestedFixes[0].TextEdits[0].NewText)
+		if got != want {
+			t.Errorf("fix NewText = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("concat literal gets no fix", func(t *testing.T) {
+		info := rules.MessageInfo{
+			Pos:      token.Pos(10),
+			End:      token.Pos(25),
+			Value:    "user password: ",
+			InConcat: true,
+		}
+		diags := rule.Check(info)
+		if len(diags) == 0 {
+			t.Fatal("expected diagnostic")
+		}
+		if len(diags[0].SuggestedFixes) != 0 {
+			t.Error("concat literal should not get SuggestedFix")
+		}
+	})
 }
 
 func TestBuildRules_ExtraKeywords(t *testing.T) {

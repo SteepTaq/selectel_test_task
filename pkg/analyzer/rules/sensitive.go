@@ -50,13 +50,7 @@ func (r *SensitiveDataRule) Check(info MessageInfo) []analysis.Diagnostic {
 
 	for _, pat := range r.Patterns {
 		if pat.MatchString(info.Value) {
-			return []analysis.Diagnostic{
-				{
-					Pos:     info.Pos,
-					End:     info.End,
-					Message: fmt.Sprintf("log message matches sensitive data pattern %q", pat.String()),
-				},
-			}
+			return r.patternDiagnostic(info, pat)
 		}
 	}
 
@@ -64,11 +58,42 @@ func (r *SensitiveDataRule) Check(info MessageInfo) []analysis.Diagnostic {
 }
 
 func (r *SensitiveDataRule) diagnostic(info MessageInfo, keyword string) []analysis.Diagnostic {
-	return []analysis.Diagnostic{
+	diag := analysis.Diagnostic{
+		Pos:     info.Pos,
+		End:     info.End,
+		Message: fmt.Sprintf("log message may contain sensitive data, keyword %q detected", keyword),
+	}
+	r.addRedactFix(&diag, info)
+	return []analysis.Diagnostic{diag}
+}
+
+func (r *SensitiveDataRule) patternDiagnostic(info MessageInfo, pat *regexp.Regexp) []analysis.Diagnostic {
+	diag := analysis.Diagnostic{
+		Pos:     info.Pos,
+		End:     info.End,
+		Message: fmt.Sprintf("log message matches sensitive data pattern %q", pat.String()),
+	}
+	r.addRedactFix(&diag, info)
+	return []analysis.Diagnostic{diag}
+}
+
+// addRedactFix attaches a SuggestedFix that replaces the literal with "redacted".
+// Only applied to standalone literals (not parts of a concatenation) because
+// in concat the fix would leave dangling + operands.
+func (r *SensitiveDataRule) addRedactFix(diag *analysis.Diagnostic, info MessageInfo) {
+	if info.InConcat || !info.Pos.IsValid() || !info.End.IsValid() {
+		return
+	}
+	diag.SuggestedFixes = []analysis.SuggestedFix{
 		{
-			Pos:     info.Pos,
-			End:     info.End,
-			Message: fmt.Sprintf("log message may contain sensitive data, keyword %q detected", keyword),
+			Message: "replace message with redacted placeholder",
+			TextEdits: []analysis.TextEdit{
+				{
+					Pos:     info.Pos,
+					End:     info.End,
+					NewText: []byte(`"redacted"`),
+				},
+			},
 		},
 	}
 }
