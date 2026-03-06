@@ -2,6 +2,7 @@ package rules
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
@@ -24,9 +25,10 @@ var DefaultSensitiveKeywords = []string{
 }
 
 // SensitiveDataRule checks that the log message does not contain
-// potentially sensitive data, identified by keywords.
+// potentially sensitive data, identified by keywords or regex patterns.
 type SensitiveDataRule struct {
 	Keywords []string
+	Patterns []*regexp.Regexp
 }
 
 func (r *SensitiveDataRule) Name() string { return "no-sensitive-data" }
@@ -45,6 +47,19 @@ func (r *SensitiveDataRule) Check(info MessageInfo) []analysis.Diagnostic {
 			}
 		}
 	}
+
+	for _, pat := range r.Patterns {
+		if pat.MatchString(info.Value) {
+			return []analysis.Diagnostic{
+				{
+					Pos:     info.Pos,
+					End:     info.End,
+					Message: fmt.Sprintf("log message matches sensitive data pattern %q", pat.String()),
+				},
+			}
+		}
+	}
+
 	return nil
 }
 
