@@ -1,6 +1,7 @@
 package rules_test
 
 import (
+	"regexp"
 	"testing"
 
 	"github.com/egefr/loglint/pkg/analyzer/rules"
@@ -147,5 +148,90 @@ func TestSensitiveDataRule(t *testing.T) {
 				t.Errorf("unexpected diagnostic for %q (inConcat=%v): %s", tt.value, tt.inConcat, diags[0].Message)
 			}
 		})
+	}
+}
+
+func TestSensitiveDataRule_CustomPatterns(t *testing.T) {
+	pat := regexp.MustCompile(`(?i)x-api-token`)
+	rule := &rules.SensitiveDataRule{
+		Keywords: nil,
+		Patterns: []*regexp.Regexp{pat},
+	}
+
+	tests := []struct {
+		name    string
+		value   string
+		wantMsg bool
+	}{
+		{"matches custom pattern", "x-api-token header sent", true},
+		{"matches case insensitive", "X-API-TOKEN present", true},
+		{"no match", "request completed", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info := rules.MessageInfo{Value: tt.value}
+			diags := rule.Check(info)
+			if tt.wantMsg && len(diags) == 0 {
+				t.Errorf("expected diagnostic for %q, got none", tt.value)
+			}
+			if !tt.wantMsg && len(diags) > 0 {
+				t.Errorf("unexpected diagnostic for %q: %s", tt.value, diags[0].Message)
+			}
+		})
+	}
+}
+
+func TestBuildRules_DisabledRules(t *testing.T) {
+	cfg := rules.RulesConfig{
+		DisabledRules: map[string]bool{
+			"english-only":    true,
+			"no-special-chars": true,
+		},
+	}
+
+	active := rules.BuildRules(cfg)
+
+	names := make(map[string]bool)
+	for _, r := range active {
+		names[r.Name()] = true
+	}
+
+	if !names["lowercase-start"] {
+		t.Error("lowercase-start should be active")
+	}
+	if names["english-only"] {
+		t.Error("english-only should be disabled")
+	}
+	if names["no-special-chars"] {
+		t.Error("no-special-chars should be disabled")
+	}
+	if !names["no-sensitive-data"] {
+		t.Error("no-sensitive-data should be active")
+	}
+}
+
+func TestBuildRules_ExtraKeywords(t *testing.T) {
+	cfg := rules.RulesConfig{
+		ExtraKeywords: []string{"my_secret"},
+	}
+
+	active := rules.BuildRules(cfg)
+
+	var sensitiveRule rules.Rule
+	for _, r := range active {
+		if r.Name() == "no-sensitive-data" {
+			sensitiveRule = r
+			break
+		}
+	}
+	if sensitiveRule == nil {
+		t.Fatal("no-sensitive-data rule not found")
+	}
+
+	info := rules.MessageInfo{Value: "my_secret: value123"}
+	diags := sensitiveRule.Check(info)
+	if len(diags) == 0 {
+		t.Error("expected diagnostic for extra keyword 'my_secret', got none")
 	}
 }
