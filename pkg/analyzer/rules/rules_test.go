@@ -1,0 +1,151 @@
+package rules_test
+
+import (
+	"testing"
+
+	"github.com/egefr/loglint/pkg/analyzer/rules"
+)
+
+func TestLowercaseRule(t *testing.T) {
+	rule := &rules.LowercaseRule{}
+
+	tests := []struct {
+		name    string
+		value   string
+		wantMsg bool
+	}{
+		{"uppercase start", "Starting server on port 8080", true},
+		{"lowercase start", "starting server on port 8080", false},
+		{"empty string", "", false},
+		{"digit start", "8080 is the port", false},
+		{"cyrillic uppercase", "\u0417\u0430\u043f\u0443\u0441\u043a \u0441\u0435\u0440\u0432\u0435\u0440\u0430", true},
+		{"single uppercase", "A", true},
+		{"single lowercase", "a", false},
+		{"uppercase after space", "server Started", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info := rules.MessageInfo{Value: tt.value}
+			diags := rule.Check(info)
+			if tt.wantMsg && len(diags) == 0 {
+				t.Errorf("expected diagnostic for %q, got none", tt.value)
+			}
+			if !tt.wantMsg && len(diags) > 0 {
+				t.Errorf("unexpected diagnostic for %q: %s", tt.value, diags[0].Message)
+			}
+		})
+	}
+}
+
+func TestEnglishOnlyRule(t *testing.T) {
+	rule := &rules.EnglishOnlyRule{}
+
+	tests := []struct {
+		name    string
+		value   string
+		wantMsg bool
+	}{
+		{"english only", "starting server on port 8080", false},
+		{"russian text", "\u0437\u0430\u043f\u0443\u0441\u043a \u0441\u0435\u0440\u0432\u0435\u0440\u0430", true},
+		{"mixed english and russian", "starting \u0441\u0435\u0440\u0432\u0435\u0440\u0430", true},
+		{"chinese characters", "\u670d\u52a1\u5668\u542f\u52a8", true},
+		{"empty string", "", false},
+		{"only digits and punctuation", "12345: ok", false},
+		{"german umlaut", "f\u00fcr den server", true},
+		{"accented french", "d\u00e9marrage du serveur", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info := rules.MessageInfo{Value: tt.value}
+			diags := rule.Check(info)
+			if tt.wantMsg && len(diags) == 0 {
+				t.Errorf("expected diagnostic for %q, got none", tt.value)
+			}
+			if !tt.wantMsg && len(diags) > 0 {
+				t.Errorf("unexpected diagnostic for %q: %s", tt.value, diags[0].Message)
+			}
+		})
+	}
+}
+
+func TestNoSpecialCharsRule(t *testing.T) {
+	rule := &rules.NoSpecialCharsRule{}
+
+	tests := []struct {
+		name    string
+		value   string
+		wantMsg bool
+	}{
+		{"clean message", "server started", false},
+		{"with exclamation", "server started!", true},
+		{"with emoji", "server started \U0001f680", true},
+		{"with triple exclamation", "connection failed!!!", true},
+		{"with question mark", "what happened?", true},
+		{"allowed punctuation", "key: value, items (3) - ok", false},
+		{"with at sign", "user@host connected", true},
+		{"with hash", "processing #123", true},
+		{"with dollar", "price is $100", true},
+		{"empty string", "", false},
+		{"with path", "loading /etc/config.yaml", false},
+		{"with underscore", "user_id processed", false},
+		{"with colon and dash", "http: connection - closed", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info := rules.MessageInfo{Value: tt.value}
+			diags := rule.Check(info)
+			if tt.wantMsg && len(diags) == 0 {
+				t.Errorf("expected diagnostic for %q, got none", tt.value)
+			}
+			if !tt.wantMsg && len(diags) > 0 {
+				t.Errorf("unexpected diagnostic for %q: %s", tt.value, diags[0].Message)
+			}
+		})
+	}
+}
+
+func TestSensitiveDataRule(t *testing.T) {
+	rule := &rules.SensitiveDataRule{Keywords: rules.DefaultSensitiveKeywords}
+
+	tests := []struct {
+		name     string
+		value    string
+		inConcat bool
+		wantMsg  bool
+	}{
+		{"no sensitive data", "user authenticated successfully", false, false},
+		{"password with colon", "password: secret123", false, true},
+		{"password with equals", "password=secret123", false, true},
+		{"api_key with colon", "api_key: abc", false, true},
+		{"token validated (safe)", "token validated", false, false},
+		{"token with colon", "token: abc123", false, true},
+		{"concat with password keyword", "user password: ", true, true},
+		{"concat with token keyword", "token: ", true, true},
+		{"concat safe word", "user authenticated", true, false},
+		{"keyword in larger word", "authentication successful", true, false},
+		{"empty string", "", false, false},
+		{"keyword with spaces before colon", "password : value", false, true},
+		{"bearer with colon", "bearer: xyz", false, true},
+		{"secret equals", "secret=mysecret", false, true},
+		{"credentials with colon", "credentials: user/pass", false, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info := rules.MessageInfo{
+				Value:    tt.value,
+				InConcat: tt.inConcat,
+			}
+			diags := rule.Check(info)
+			if tt.wantMsg && len(diags) == 0 {
+				t.Errorf("expected diagnostic for %q (inConcat=%v), got none", tt.value, tt.inConcat)
+			}
+			if !tt.wantMsg && len(diags) > 0 {
+				t.Errorf("unexpected diagnostic for %q (inConcat=%v): %s", tt.value, tt.inConcat, diags[0].Message)
+			}
+		})
+	}
+}
