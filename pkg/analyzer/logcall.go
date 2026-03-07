@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
-	"github.com/SteepTaq/loglint/pkg/analyzer/rules"
+	"github.com/SteepTaq/selectel_test_task/pkg/analyzer/rules"
 )
 
 type LogCallInfo struct {

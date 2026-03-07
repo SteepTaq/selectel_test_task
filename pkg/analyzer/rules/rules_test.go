@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/SteepTaq/loglint/pkg/analyzer/rules"
+	"github.com/SteepTaq/selectel_test_task/pkg/analyzer/rules"
 )
 
 func TestLowercaseRule(t *testing.T) {

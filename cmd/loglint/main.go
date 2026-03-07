@@ -3,7 +3,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"github.com/SteepTaq/loglint/pkg/analyzer"
+	"github.com/SteepTaq/selectel_test_task/pkg/analyzer"
 )
 
 func main() {

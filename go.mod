@@ -1,4 +1,4 @@
-module github.com/SteepTaq/loglint
+module github.com/SteepTaq/selectel_test_task
 
 go 1.24.0
 

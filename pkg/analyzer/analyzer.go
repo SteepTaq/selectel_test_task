@@ -12,8 +12,8 @@ import (
 	"golang.org/x/tools/go/analysis/passes/inspect"
 	"golang.org/x/tools/go/ast/inspector"
 
-	"github.com/SteepTaq/loglint/pkg/analyzer/rules"
-	"github.com/SteepTaq/loglint/pkg/config"
+	"github.com/SteepTaq/selectel_test_task/pkg/analyzer/rules"
+	"github.com/SteepTaq/selectel_test_task/pkg/config"
 )
 
 var (
