@@ -9,8 +9,8 @@
 **1. Собрать**
 
 ```bash
-git clone https://github.com/SteepTaq/loglint
-cd loglint
+git clone https://github.com/SteepTaq/selectel_test_task
+cd selectel_test_task
 make build
 ```
 
@@ -45,7 +45,7 @@ examples/demo/main.go:11:12: [no-sensitive-data] log message may contain sensiti
 ## Архитектура проекта
 
 ```
-loglint/
+selectel_test_task/
 ├── cmd/loglint/          # Точка входа: флаги, singlechecker, запуск анализатора
 ├── pkg/
 │   ├── analyzer/         # Ядро линтера (go/analysis)
@@ -159,4 +159,4 @@ make test-cover  # coverage.html
 
 ## Использование ИИ
 
-**Как помогал:** ии помогал писать тесты, использовался как помощник в написании и проверке документации, использовался в проверке кода и консультации по вопросам.
+**Как помогал:** ИИ помогал писать тесты, использовался как помощник в написании и проверке документации, использовался в проверке кода и консультации по вопросам.
