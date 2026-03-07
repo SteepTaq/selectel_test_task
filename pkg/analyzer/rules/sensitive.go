@@ -8,8 +8,6 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// DefaultSensitiveKeywords is the built-in list of keywords that indicate
-// potentially sensitive data in log messages.
 var DefaultSensitiveKeywords = []string{
 	"password", "passwd", "pwd",
 	"secret",
@@ -24,8 +22,6 @@ var DefaultSensitiveKeywords = []string{
 	"credit_card", "creditcard",
 }
 
-// SensitiveDataRule checks that the log message does not contain
-// potentially sensitive data, identified by keywords or regex patterns.
 type SensitiveDataRule struct {
 	Keywords []string
 	Patterns []*regexp.Regexp
@@ -57,49 +53,65 @@ func (r *SensitiveDataRule) Check(info MessageInfo) []analysis.Diagnostic {
 	return nil
 }
 
+func (r *SensitiveDataRule) Fix(info MessageInfo) string {
+	if info.InConcat {
+		return info.Value
+	}
+	lower := strings.ToLower(info.Value)
+	for _, kw := range r.Keywords {
+		if hasSensitivePattern(lower, kw) {
+			return redactKeywordValue(info.Value, kw)
+		}
+	}
+	for _, pat := range r.Patterns {
+		if pat.MatchString(info.Value) {
+			result := pat.ReplaceAllString(info.Value, "[REDACTED]")
+			if result != info.Value {
+				return result
+			}
+		}
+	}
+	return info.Value
+}
+
 func (r *SensitiveDataRule) diagnostic(info MessageInfo, keyword string) []analysis.Diagnostic {
-	diag := analysis.Diagnostic{
-		Pos:     info.Pos,
-		End:     info.End,
-		Message: fmt.Sprintf("log message may contain sensitive data, keyword %q detected", keyword),
-	}
-	r.addRedactFix(&diag, info)
-	return []analysis.Diagnostic{diag}
-}
-
-func (r *SensitiveDataRule) patternDiagnostic(info MessageInfo, pat *regexp.Regexp) []analysis.Diagnostic {
-	diag := analysis.Diagnostic{
-		Pos:     info.Pos,
-		End:     info.End,
-		Message: fmt.Sprintf("log message matches sensitive data pattern %q", pat.String()),
-	}
-	r.addRedactFix(&diag, info)
-	return []analysis.Diagnostic{diag}
-}
-
-// addRedactFix attaches a SuggestedFix that replaces the literal with "redacted".
-// Only applied to standalone literals (not parts of a concatenation) because
-// in concat the fix would leave dangling + operands.
-func (r *SensitiveDataRule) addRedactFix(diag *analysis.Diagnostic, info MessageInfo) {
-	if info.InConcat || !info.Pos.IsValid() || !info.End.IsValid() {
-		return
-	}
-	diag.SuggestedFixes = []analysis.SuggestedFix{
+	return []analysis.Diagnostic{
 		{
-			Message: "replace message with redacted placeholder",
-			TextEdits: []analysis.TextEdit{
-				{
-					Pos:     info.Pos,
-					End:     info.End,
-					NewText: []byte(`"redacted"`),
-				},
-			},
+			Pos:     info.Pos,
+			End:     info.End,
+			Message: fmt.Sprintf("log message may contain sensitive data, keyword %q detected", keyword),
 		},
 	}
 }
 
-// hasSensitivePattern checks for "keyword:" or "keyword=" patterns, which
-// suggest a value is being logged alongside the keyword.
+func (r *SensitiveDataRule) patternDiagnostic(info MessageInfo, pat *regexp.Regexp) []analysis.Diagnostic {
+	return []analysis.Diagnostic{
+		{
+			Pos:     info.Pos,
+			End:     info.End,
+			Message: fmt.Sprintf("log message matches sensitive data pattern %q", pat.String()),
+		},
+	}
+}
+
+func redactKeywordValue(msg, keyword string) string {
+	lower := strings.ToLower(msg)
+	idx := strings.Index(lower, keyword)
+	if idx == -1 {
+		return "redacted"
+	}
+	kwEnd := idx + len(keyword)
+	rest := strings.TrimLeft(msg[kwEnd:], " ")
+	if len(rest) == 0 || (rest[0] != ':' && rest[0] != '=') {
+		return "redacted"
+	}
+	prefix := msg[:kwEnd]
+	if rest[0] == ':' {
+		return prefix + ": [REDACTED]"
+	}
+	return prefix + "=[REDACTED]"
+}
+
 func hasSensitivePattern(msg, keyword string) bool {
 	idx := 0
 	for {
@@ -118,8 +130,6 @@ func hasSensitivePattern(msg, keyword string) bool {
 	}
 }
 
-// containsWord checks that the keyword appears as a standalone word,
-// not as a substring of a larger identifier.
 func containsWord(msg, keyword string) bool {
 	idx := 0
 	for {

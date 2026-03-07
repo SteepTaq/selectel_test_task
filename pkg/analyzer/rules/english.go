@@ -2,60 +2,54 @@ package rules
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"unicode"
 
 	"golang.org/x/tools/go/analysis"
 )
 
-// EnglishOnlyRule checks that the log message contains only ASCII (English) letters.
 type EnglishOnlyRule struct{}
 
 func (r *EnglishOnlyRule) Name() string { return "english-only" }
 
 func (r *EnglishOnlyRule) Check(info MessageInfo) []analysis.Diagnostic {
 	var firstNonASCII rune
-	var sb strings.Builder
-
 	for _, ch := range info.Value {
 		if unicode.IsLetter(ch) && !isASCIILetter(ch) {
-			if firstNonASCII == 0 {
-				firstNonASCII = ch
-			}
+			firstNonASCII = ch
+			break
+		}
+	}
+	if firstNonASCII == 0 {
+		return nil
+	}
+	return []analysis.Diagnostic{
+		{
+			Pos:     info.Pos,
+			End:     info.End,
+			Message: fmt.Sprintf("log message must contain only English characters, found non-ASCII letter: %q", firstNonASCII),
+		},
+	}
+}
+
+func (r *EnglishOnlyRule) Fix(info MessageInfo) string {
+	var sb strings.Builder
+	changed := false
+	for _, ch := range info.Value {
+		if unicode.IsLetter(ch) && !isASCIILetter(ch) {
+			changed = true
 			continue
 		}
 		sb.WriteRune(ch)
 	}
-
-	if firstNonASCII == 0 {
-		return nil
+	if !changed {
+		return info.Value
 	}
-
-	diag := analysis.Diagnostic{
-		Pos:     info.Pos,
-		End:     info.End,
-		Message: fmt.Sprintf("log message must contain only English characters, found non-ASCII letter: %q", firstNonASCII),
-	}
-
-	// Collapse extra whitespace left after removing non-ASCII letters.
 	fixed := strings.Join(strings.Fields(sb.String()), " ")
-	if info.Pos.IsValid() && info.End.IsValid() && fixed != "" {
-		diag.SuggestedFixes = []analysis.SuggestedFix{
-			{
-				Message: "remove non-English characters",
-				TextEdits: []analysis.TextEdit{
-					{
-						Pos:     info.Pos,
-						End:     info.End,
-						NewText: []byte(strconv.Quote(fixed)),
-					},
-				},
-			},
-		}
+	if fixed == "" {
+		return info.Value
 	}
-
-	return []analysis.Diagnostic{diag}
+	return fixed
 }
 
 func isASCIILetter(r rune) bool {

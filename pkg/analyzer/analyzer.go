@@ -5,14 +5,15 @@ import (
 	"fmt"
 	"go/ast"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/passes/inspect"
 	"golang.org/x/tools/go/ast/inspector"
 
-	"github.com/egefr/loglint/pkg/analyzer/rules"
-	"github.com/egefr/loglint/pkg/config"
+	"github.com/SteepTaq/loglint/pkg/analyzer/rules"
+	"github.com/SteepTaq/loglint/pkg/config"
 )
 
 var (
@@ -22,7 +23,6 @@ var (
 	flagSensitivePatterns string
 )
 
-// Analyzer is the main analysis.Analyzer for log message linting.
 var Analyzer = &analysis.Analyzer{
 	Name:     "loglint",
 	Doc:      "checks log messages for common issues: lowercase start, English-only text, no special characters, no sensitive data",
@@ -50,32 +50,62 @@ func run(pass *analysis.Pass) (interface{}, error) {
 	}
 
 	activeRules := rules.BuildRules(cfg)
-
 	insp := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
 
-	nodeFilter := []ast.Node{
-		(*ast.CallExpr)(nil),
-	}
-
-	insp.Preorder(nodeFilter, func(n ast.Node) {
+	insp.Preorder([]ast.Node{(*ast.CallExpr)(nil)}, func(n ast.Node) {
 		call := n.(*ast.CallExpr)
-
 		logCall := DetectLogCall(pass, call)
 		if logCall == nil {
 			return
 		}
 
 		for _, msg := range logCall.Messages {
+			var allDiags []analysis.Diagnostic
+			var firedRules []rules.Rule
+
 			for _, rule := range activeRules {
-				for _, d := range rule.Check(msg) {
-					d.Message = fmt.Sprintf("[%s] %s", rule.Name(), d.Message)
-					pass.Report(d)
+				diags := rule.Check(msg)
+				for i := range diags {
+					diags[i].Message = fmt.Sprintf("[%s] %s", rule.Name(), diags[i].Message)
 				}
+				if len(diags) > 0 {
+					allDiags = append(allDiags, diags...)
+					firedRules = append(firedRules, rule)
+				}
+			}
+
+			if len(allDiags) > 0 && msg.Pos.IsValid() && msg.End.IsValid() {
+				if fix := composeFix(msg, firedRules); fix != msg.Value {
+					allDiags[0].SuggestedFixes = []analysis.SuggestedFix{
+						{
+							Message: "apply loglint fixes",
+							TextEdits: []analysis.TextEdit{
+								{
+									Pos:     msg.Pos,
+									End:     msg.End,
+									NewText: []byte(strconv.Quote(fix)),
+								},
+							},
+						},
+					}
+				}
+			}
+
+			for _, d := range allDiags {
+				pass.Report(d)
 			}
 		}
 	})
 
 	return nil, nil
+}
+
+func composeFix(msg rules.MessageInfo, firedRules []rules.Rule) string {
+	current := msg
+	for _, rule := range firedRules {
+		current.Value = rule.Fix(current)
+	}
+	return current.Value
 }
 
 func buildConfig() (rules.RulesConfig, error) {

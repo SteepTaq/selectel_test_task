@@ -7,33 +7,25 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// MessageInfo contains the extracted log message metadata needed for rule checks.
 type MessageInfo struct {
 	Pos      token.Pos
 	End      token.Pos
-	Value    string // unquoted string content
-	InConcat bool   // true when the literal is part of a string concatenation
+	Value    string
+	InConcat bool
 }
 
-// Rule defines the interface for individual log message checks.
 type Rule interface {
 	Name() string
 	Check(info MessageInfo) []analysis.Diagnostic
+	Fix(info MessageInfo) string
 }
 
-// RulesConfig controls which rules are active and their settings.
 type RulesConfig struct {
 	DisabledRules     map[string]bool
 	ExtraKeywords     []string
 	SensitivePatterns []*regexp.Regexp
 }
 
-// DefaultRules returns the standard set of log message rules with default settings.
-func DefaultRules() []Rule {
-	return BuildRules(RulesConfig{})
-}
-
-// BuildRules creates a rule set based on the given configuration.
 func BuildRules(cfg RulesConfig) []Rule {
 	var result []Rule
 
