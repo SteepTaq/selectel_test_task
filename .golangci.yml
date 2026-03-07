@@ -2,10 +2,12 @@ linters-settings:
   custom:
     loglint:
       type: goplugin
+      path: bin/loglint.so
       description: Checks log messages for common issues
-      settings:
-        # Plugin path (build with: make plugin)
-        path: bin/loglint.so
+
+issues:
+  exclude-dirs-use-default: false
+  exclude-dirs: [vendor]
 
 linters:
   enable:

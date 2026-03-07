@@ -12,6 +12,11 @@ install:
 plugin:
 	go build -buildmode=plugin -tags plugin -o bin/$(PLUGIN_NAME) ./plugin
 
+plugin-golangci:
+	go get golang.org/x/tools@v0.31.0
+	$(MAKE) plugin
+	go get golang.org/x/tools@v0.42.0
+
 test:
 	go test -v -count=1 -race ./...
 
