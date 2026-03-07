@@ -1,4 +1,4 @@
-module github.com/egefr/loglint
+module github.com/SteepTaq/loglint
 
 go 1.24.0
 
