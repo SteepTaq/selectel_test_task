@@ -1,22 +1,11 @@
 package rules_test
 
 import (
-	"go/token"
 	"regexp"
-	"strconv"
 	"testing"
 
-	"github.com/egefr/loglint/pkg/analyzer/rules"
+	"github.com/SteepTaq/loglint/pkg/analyzer/rules"
 )
-
-// validPos returns a MessageInfo with non-zero Pos/End so SuggestedFixes are generated.
-func msgWithPos(value string) rules.MessageInfo {
-	return rules.MessageInfo{
-		Pos:   token.Pos(10),
-		End:   token.Pos(10 + len(strconv.Quote(value))),
-		Value: value,
-	}
-}
 
 func TestLowercaseRule(t *testing.T) {
 	rule := &rules.LowercaseRule{}
@@ -91,18 +80,21 @@ func TestNoSpecialCharsRule(t *testing.T) {
 		wantMsg bool
 	}{
 		{"clean message", "server started", false},
-		{"with exclamation", "server started!", true},
-		{"with emoji", "server started \U0001f680", true},
-		{"with triple exclamation", "connection failed!!!", true},
-		{"with question mark", "what happened?", true},
-		{"allowed punctuation", "key: value, items (3) - ok", false},
-		{"with at sign", "user@host connected", true},
-		{"with hash", "processing #123", true},
-		{"with dollar", "price is $100", true},
+		{"letters digits spaces", "starting server on port 8080", false},
 		{"empty string", "", false},
-		{"with path", "loading /etc/config.yaml", false},
-		{"with underscore", "user_id processed", false},
-		{"with colon and dash", "http: connection - closed", false},
+		{"exclamation", "server started!", true},
+		{"emoji", "server started \U0001f680", true},
+		{"triple exclamation", "connection failed!!!", true},
+		{"question mark", "what happened?", true},
+		{"colon", "key: value", true},
+		{"dot", "config.yaml loaded", true},
+		{"underscore", "user_id processed", true},
+		{"dash", "connection - closed", true},
+		{"at sign", "user@host connected", true},
+		{"hash", "processing #123", true},
+		{"dollar", "price is $100", true},
+		{"ellipsis", "something went wrong...", true},
+		{"slash", "loading /etc/config", true},
 	}
 
 	for _, tt := range tests {
@@ -196,7 +188,7 @@ func TestSensitiveDataRule_CustomPatterns(t *testing.T) {
 func TestBuildRules_DisabledRules(t *testing.T) {
 	cfg := rules.RulesConfig{
 		DisabledRules: map[string]bool{
-			"english-only":    true,
+			"english-only":     true,
 			"no-special-chars": true,
 		},
 	}
@@ -222,114 +214,6 @@ func TestBuildRules_DisabledRules(t *testing.T) {
 	}
 }
 
-func TestLowercaseRule_SuggestedFix(t *testing.T) {
-	rule := &rules.LowercaseRule{}
-
-	diags := rule.Check(msgWithPos("Starting server"))
-	if len(diags) == 0 {
-		t.Fatal("expected diagnostic")
-	}
-	if len(diags[0].SuggestedFixes) == 0 {
-		t.Fatal("expected SuggestedFix")
-	}
-	want := strconv.Quote("starting server")
-	got := string(diags[0].SuggestedFixes[0].TextEdits[0].NewText)
-	if got != want {
-		t.Errorf("fix NewText = %q, want %q", got, want)
-	}
-}
-
-func TestNoSpecialCharsRule_SuggestedFix(t *testing.T) {
-	rule := &rules.NoSpecialCharsRule{}
-
-	diags := rule.Check(msgWithPos("server started!"))
-	if len(diags) == 0 {
-		t.Fatal("expected diagnostic")
-	}
-	if len(diags[0].SuggestedFixes) == 0 {
-		t.Fatal("expected SuggestedFix")
-	}
-	want := strconv.Quote("server started")
-	got := string(diags[0].SuggestedFixes[0].TextEdits[0].NewText)
-	if got != want {
-		t.Errorf("fix NewText = %q, want %q", got, want)
-	}
-}
-
-func TestEnglishOnlyRule_SuggestedFix(t *testing.T) {
-	rule := &rules.EnglishOnlyRule{}
-
-	tests := []struct {
-		name      string
-		value     string
-		wantFix   bool
-		wantFixed string
-	}{
-		{"mixed removes non-ascii", "server запуск started", true, "server started"},
-		{"trailing space cleaned", "запуск server", true, "server"},
-		{"only non-ascii no fix", "запуск", false, ""},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			diags := rule.Check(msgWithPos(tt.value))
-			if len(diags) == 0 {
-				t.Fatal("expected diagnostic")
-			}
-			if tt.wantFix {
-				if len(diags[0].SuggestedFixes) == 0 {
-					t.Fatal("expected SuggestedFix, got none")
-				}
-				want := strconv.Quote(tt.wantFixed)
-				got := string(diags[0].SuggestedFixes[0].TextEdits[0].NewText)
-				if got != want {
-					t.Errorf("fix NewText = %q, want %q", got, want)
-				}
-			} else {
-				if len(diags[0].SuggestedFixes) != 0 {
-					t.Error("expected no SuggestedFix when result would be empty")
-				}
-			}
-		})
-	}
-}
-
-func TestSensitiveDataRule_SuggestedFix(t *testing.T) {
-	rule := &rules.SensitiveDataRule{Keywords: rules.DefaultSensitiveKeywords}
-
-	t.Run("standalone literal gets redacted fix", func(t *testing.T) {
-		info := msgWithPos("password: secret123")
-		diags := rule.Check(info)
-		if len(diags) == 0 {
-			t.Fatal("expected diagnostic")
-		}
-		if len(diags[0].SuggestedFixes) == 0 {
-			t.Fatal("expected SuggestedFix")
-		}
-		want := `"redacted"`
-		got := string(diags[0].SuggestedFixes[0].TextEdits[0].NewText)
-		if got != want {
-			t.Errorf("fix NewText = %q, want %q", got, want)
-		}
-	})
-
-	t.Run("concat literal gets no fix", func(t *testing.T) {
-		info := rules.MessageInfo{
-			Pos:      token.Pos(10),
-			End:      token.Pos(25),
-			Value:    "user password: ",
-			InConcat: true,
-		}
-		diags := rule.Check(info)
-		if len(diags) == 0 {
-			t.Fatal("expected diagnostic")
-		}
-		if len(diags[0].SuggestedFixes) != 0 {
-			t.Error("concat literal should not get SuggestedFix")
-		}
-	})
-}
-
 func TestBuildRules_ExtraKeywords(t *testing.T) {
 	cfg := rules.RulesConfig{
 		ExtraKeywords: []string{"my_secret"},
@@ -352,5 +236,151 @@ func TestBuildRules_ExtraKeywords(t *testing.T) {
 	diags := sensitiveRule.Check(info)
 	if len(diags) == 0 {
 		t.Error("expected diagnostic for extra keyword 'my_secret', got none")
+	}
+}
+
+func TestLowercaseRule_Fix(t *testing.T) {
+	rule := &rules.LowercaseRule{}
+
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{"uppercase", "Starting server", "starting server"},
+		{"already lowercase", "starting server", "starting server"},
+		{"empty", "", ""},
+		{"single letter", "A", "a"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := rule.Fix(rules.MessageInfo{Value: tt.value})
+			if got != tt.want {
+				t.Errorf("Fix(%q) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestEnglishOnlyRule_Fix(t *testing.T) {
+	rule := &rules.EnglishOnlyRule{}
+
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{"mixed removes non-ascii", "server \u0437\u0430\u043f\u0443\u0441\u043a started", "server started"},
+		{"trailing space cleaned", "\u0437\u0430\u043f\u0443\u0441\u043a server", "server"},
+		{"only non-ascii returns original", "\u0437\u0430\u043f\u0443\u0441\u043a", "\u0437\u0430\u043f\u0443\u0441\u043a"},
+		{"pure english unchanged", "hello world", "hello world"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := rule.Fix(rules.MessageInfo{Value: tt.value})
+			if got != tt.want {
+				t.Errorf("Fix(%q) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNoSpecialCharsRule_Fix(t *testing.T) {
+	rule := &rules.NoSpecialCharsRule{}
+
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{"remove exclamation", "server started!", "server started"},
+		{"remove emoji", "server started \U0001f680", "server started"},
+		{"remove ellipsis", "something went wrong...", "something went wrong"},
+		{"remove dot", "config.yaml loaded", "configyaml loaded"},
+		{"remove colon spaces", "key: value", "key value"},
+		{"remove underscore", "user_id processed", "userid processed"},
+		{"clean unchanged", "server started", "server started"},
+		{"only special returns original", "...", "..."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := rule.Fix(rules.MessageInfo{Value: tt.value})
+			if got != tt.want {
+				t.Errorf("Fix(%q) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSensitiveDataRule_Fix(t *testing.T) {
+	rule := &rules.SensitiveDataRule{Keywords: rules.DefaultSensitiveKeywords}
+
+	tests := []struct {
+		name     string
+		value    string
+		inConcat bool
+		want     string
+	}{
+		{"keyword colon", "password: secret123", false, "password: [REDACTED]"},
+		{"keyword equals", "token=abc123", false, "token=[REDACTED]"},
+		{"concat returns original", "user password: ", true, "user password: "},
+		{"no sensitive unchanged", "hello world", false, "hello world"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info := rules.MessageInfo{Value: tt.value, InConcat: tt.inConcat}
+			got := rule.Fix(info)
+			if got != tt.want {
+				t.Errorf("Fix(%q, inConcat=%v) = %q, want %q", tt.value, tt.inConcat, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSensitiveDataRule_Fix_CustomPattern(t *testing.T) {
+	pat := regexp.MustCompile(`(?i)x-api-token:\s*\S+`)
+	rule := &rules.SensitiveDataRule{
+		Keywords: nil,
+		Patterns: []*regexp.Regexp{pat},
+	}
+
+	info := rules.MessageInfo{Value: "header x-api-token: abc123 sent"}
+	got := rule.Fix(info)
+	want := "header [REDACTED] sent"
+	if got != want {
+		t.Errorf("Fix = %q, want %q", got, want)
+	}
+}
+
+func TestComposedFix(t *testing.T) {
+	allRules := rules.BuildRules(rules.RulesConfig{})
+
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{"uppercase + exclamation", "Error!", "error"},
+		{"uppercase + ellipsis", "Processing...", "processing"},
+		{"uppercase only", "Starting server", "starting server"},
+		{"uppercase + colon", "Status: ok", "status ok"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info := rules.MessageInfo{Value: tt.value}
+			current := tt.value
+			for _, rule := range allRules {
+				diags := rule.Check(info)
+				if len(diags) > 0 {
+					fixInfo := info
+					fixInfo.Value = current
+					current = rule.Fix(fixInfo)
+				}
+			}
+			if current != tt.want {
+				t.Errorf("composed fix(%q) = %q, want %q", tt.value, current, tt.want)
+			}
+		})
 	}
 }

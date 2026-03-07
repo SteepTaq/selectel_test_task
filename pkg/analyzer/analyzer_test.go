@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"github.com/egefr/loglint/pkg/analyzer"
+	"github.com/SteepTaq/loglint/pkg/analyzer"
 )
 
 func TestAnalyzerSlog(t *testing.T) {

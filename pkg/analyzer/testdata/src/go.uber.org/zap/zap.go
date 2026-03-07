@@ -1,9 +1,7 @@
 package zap
 
-// Field is a stub for zap.Field used in testdata.
 type Field struct{}
 
-// Logger is a stub for *zap.Logger.
 type Logger struct{}
 
 func (l *Logger) Debug(msg string, fields ...Field) {}
@@ -16,7 +14,6 @@ func (l *Logger) Panic(msg string, fields ...Field) {}
 
 func (l *Logger) Sugar() *SugaredLogger { return nil }
 
-// SugaredLogger is a stub for *zap.SugaredLogger.
 type SugaredLogger struct{}
 
 func (s *SugaredLogger) Debugf(template string, args ...interface{}) {}
