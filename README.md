@@ -2,8 +2,6 @@
 
 Go-линтер для проверки лог-записей. Анализирует вызовы `log/slog` и `go.uber.org/zap`.
 
-[![CI](https://github.com/SteepTaq/loglint/actions/workflows/ci.yml/badge.svg)](https://github.com/SteepTaq/loglint/actions/workflows/ci.yml)
-
 ## Сборка
 
 ```bash
@@ -38,12 +36,14 @@ examples/demo/main.go:11:12: [no-sensitive-data] log message may contain sensiti
 
 ## Правила
 
+
 | #   | Название            | Описание                                            |
 | --- | ------------------- | --------------------------------------------------- |
 | 1   | `lowercase-start`   | Сообщение начинается со строчной буквы              |
 | 2   | `english-only`      | Только ASCII-буквы (a–z, A–Z)                       |
 | 3   | `no-special-chars`  | Только буквы, цифры, пробел                         |
 | 4   | `no-sensitive-data` | Без паролей, токенов и других чувствительных данных |
+
 
 ## Конфигурация
 
