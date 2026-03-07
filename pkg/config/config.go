@@ -6,16 +6,12 @@ import (
 	"os"
 )
 
-// Config holds loglint settings that can be loaded from a JSON file
-// or populated from analyzer flags.
 type Config struct {
 	DisabledRules     []string `json:"disabled_rules"`
 	ExtraKeywords     []string `json:"extra_keywords"`
 	SensitivePatterns []string `json:"sensitive_patterns"`
 }
 
-// Load reads and parses a JSON config file.
-// Returns an empty Config if path is empty.
 func Load(path string) (*Config, error) {
 	if path == "" {
 		return &Config{}, nil
@@ -34,7 +30,6 @@ func Load(path string) (*Config, error) {
 	return &cfg, nil
 }
 
-// Merge combines two configs: values from other are appended to c.
 func (c *Config) Merge(other *Config) {
 	if other == nil {
 		return

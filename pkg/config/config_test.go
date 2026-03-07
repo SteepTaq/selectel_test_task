@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/egefr/loglint/pkg/config"
+	"github.com/SteepTaq/loglint/pkg/config"
 )
 
 func TestLoadEmpty(t *testing.T) {
